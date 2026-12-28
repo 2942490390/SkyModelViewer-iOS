@@ -1,6 +1,6 @@
-# 交接 · v0.1.0 开发候选
-目标：导入→分类→检索→OBJ 预览。范围：新项目，无历史迁移。未授权：自动发版、改系统权限、存储资源副本、跨应用操作。
+# 交接 · 0.1.0 未验证，禁止合并
+目标：导入→分类→检索→三角 OBJ 预览。先读 AGENTS.md、docs/plan.md，再对比 main...dev 和最新 PR。仓库 2942490390/SkyModelViewer-iOS，main 基线 aee14e4。a52d9f5 新增 Package.swift、project.yml、Sources（路径校验/索引/读取/几何）、App（选择/过滤/查看/临时分享）、Tests、docs、CHANGELOG。首版不解码游戏专用格式，不改签名或发布渠道。
 
-环境：手机端无 Swift/Xcode；GitHub 私库 2942490390/SkyModelViewer-iOS，main 与 dev 从 aee14e4 初始化。已编写 Package.swift、project.yml、Sources（索引/读取/几何）、App（文件选择、过滤、详情、预览）、Tests、工作流和文档。尚未实际验证 CI，不能据此认定测试通过。查 PR Checks 的 whitebox 与 Actions 的 IPA；以最新 SHA 为准，未合并不要找 IPA。
+阻塞：手机没有 Swift/Xcode；GitHub 连接器写 .github/workflows 被拒绝 insufficient scopes。ci/checks.yml、ci/ipa.yml 只是模板，不会运行。swift test、iOS 构建、真机测试和打包均未执行。未配置分支保护，README 和方案中的 CI 是目标，不是已上线状态。
 
-恢复：先看 AGENTS.md、当前 PR 和差异。检查 macOS runner 配额、Actions 写权限、分支规则；修复失败后再走 PR。通过后核对产物目录和真机签名安装。下一切片：取得授权的小型 mesh/ktx/bank 样本及预期数据，再做格式验证。没有样本时勿推断 iOS 目录与 Android 相同。禁止放宽合并门禁、路径与容量限制。
+下一步：仓库所有者授权 Workflows 写入，或在 dev 上通过 GitHub 网页把 ci 下两份 YAML 分别复制到 .github/workflows/checks.yml 和 .github/workflows/ipa.yml。不要把任何密钥写入对话或仓库。启用后以 .github/workflows 为唯一权威，删除重复模板。检查 Actions 配额和 PR 最新候选 whitebox；按 docs/plan.md 设置 main 要求严格最新检查和 PR，禁止绕过。检查不存在/失败绝不合并。通过后更新记录、对最终 SHA 复测、合并并核验 IPA。下一切片需授权 mesh/ktx/bank 样本。禁止放宽输入、测试和发布边界。

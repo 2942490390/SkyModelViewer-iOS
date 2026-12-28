@@ -1,0 +1,23 @@
+name: Verification
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  whitebox:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Require local dev for main
+        if: github.event_name == 'pull_request'
+        run: test "$GITHUB_HEAD_REF" = dev && test '${{ github.event.pull_request.head.repo.id }}' = '${{ github.event.repository.id }}'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version && swift --version && swift test --enable-code-coverage
+      - run: brew install xcodegen && xcodegen generate
+      - run: xcodebuild -project SkyViewer.xcodeproj -scheme SkyViewer -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
