@@ -1,0 +1,10 @@
+.build/
+*.xcodeproj/
+DerivedData/
+*.ipa
+*.apk
+*.bank
+*.p12
+*.mobileprovision
+.env*
+.DS_Store
