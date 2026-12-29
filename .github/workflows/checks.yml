@@ -1,0 +1,64 @@
+name: Verification
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: >-
+    verification-${{ github.event_name == 'pull_request'
+      && format('pr-{0}', github.event.pull_request.number)
+      || format('push-{0}', github.sha) }}
+  cancel-in-progress: true
+jobs:
+  route:
+    name: Route single whitebox check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Decide whether the push check is redundant
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_ID: ${{ github.event.repository.id }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != 'push' ]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # An open same-repo dev -> main PR covering this commit already runs
+          # whitebox against the merge candidate, so skip the duplicate push run.
+          for attempt in 1 2 3; do
+            if gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&base=main" \
+                --jq '.[] | select(.head.repo.id == (env.REPO_ID | tonumber)) | select(.head.ref == "dev") | .head.sha' \
+              | grep -Fxq "$HEAD_SHA"; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Skipped push check: covered by open dev -> main PR whitebox for $HEAD_SHA"
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep 3
+          done
+          echo "run=true" >> "$GITHUB_OUTPUT"
+  whitebox:
+    needs: route
+    if: needs.route.outputs.run == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Require local dev for main
+        if: github.event_name == 'pull_request'
+        run: test "$GITHUB_HEAD_REF" = dev && test '${{ github.event.pull_request.head.repo.id }}' = '${{ github.event.repository.id }}'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version && swift --version && swift test --enable-code-coverage
+      - run: brew install xcodegen && xcodegen generate
+      - run: xcodebuild -project SkyViewer.xcodeproj -scheme SkyViewer -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

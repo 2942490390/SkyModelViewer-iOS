@@ -1,0 +1,34 @@
+name: IPA after dev merge
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'dev' && github.event.pull_request.head.repo.id == github.event.repository.id && github.event.pull_request.base.ref == 'main'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - run: swift test && brew install xcodegen && xcodegen generate
+      - name: Build unsigned device application
+        run: |
+          set -euo pipefail
+          xcodebuild -project SkyViewer.xcodeproj -scheme SkyViewer -destination 'generic/platform=iOS' -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
+          mkdir Payload
+          ditto build/Build/Products/Release-iphoneos/SkyViewer.app Payload/SkyViewer.app
+          test -x Payload/SkyViewer.app/SkyViewer
+          plutil -lint Payload/SkyViewer.app/Info.plist
+          ditto -c -k --keepParent Payload SkyViewer-unsigned.ipa
+          unzip -tq SkyViewer-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyViewer-unsigned-${{ github.run_number }}
+          path: SkyViewer-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
