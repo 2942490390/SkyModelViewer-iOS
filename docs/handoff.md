@@ -10,3 +10,8 @@
 
 ## 下一步与边界
 本次仅修订交接和版本记录，借正常 dev push 与 PR synchronize 复验，不修改业务逻辑和门禁。查 PR 最新 head、base、差异和两项最新 whitebox；取消、缺失、排队、失败均不得合并。若再次取消，先检查 Actions 注释、运行器及账户限制，不反复提交文档。核查分支保护；未确认强制保护。真机导入、手势、分享、异常恢复未验收，模拟器编译不能替代。检查通过并符合合并条件后，锁定确认过的 head 合并，不直推 main。核验 Release、Payload/SkyViewer.app、压缩包校验、Artifact 链接和保留期；记录结果再标记版本。禁止自动发布、存储密钥、签名材料或用户资源。
+
+## CI 去重复验 · 2026-12-29 23:43（北京时间）
+- `9b42198` 将 `checks.yml` 改为先由轻量 `route` 作业分流：同仓 `dev -> main` 开放 PR 已覆盖当前 SHA 时跳过 push 侧 whitebox，避免同一提交并发两次 macOS 检查；新增 `concurrency` 防止同组作业叠加。
+- 本地 YAML 解析与 13/13 分流用例通过；云端 [push 运行](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52552534169) 的 whitebox 已按预期 skipped，仅 [PR 运行](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52552543885) 申请 macOS 运行器。
+- 该 PR whitebox 排队 15 分 03 秒后被取消（0 计费毫秒、无步骤执行），与 `52451319769`、`52365827879` 的 903/904 秒取消一致，属于运行器排队超时而非编译失败。main 分支保护在当前私库套餐下不可用（API 403），继续人工核对 PR head 与最新 whitebox；本次文档提交用于触发新的去重后验证，不合并、不打包。
