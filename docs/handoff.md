@@ -1,6 +1,12 @@
-# 交接 · 0.1.0 未验证，禁止合并
-目标：导入→分类→检索→三角 OBJ 预览。先读 AGENTS.md、docs/plan.md，再对比 main...dev 和最新 PR。仓库 2942490390/SkyModelViewer-iOS，main 基线 aee14e4。a52d9f5 新增 Package.swift、project.yml、Sources（路径校验/索引/读取/几何）、App（选择/过滤/查看/临时分享）、Tests、docs、CHANGELOG。首版不解码游戏专用格式，不改签名或发布渠道。
+# SkyModelViewer iOS · 0.1.0 交接（2026-12-29）
 
-阻塞：手机没有 Swift/Xcode；GitHub 连接器写 .github/workflows 被拒绝 insufficient scopes。ci/checks.yml、ci/ipa.yml 只是模板，不会运行。swift test、iOS 构建、真机测试和打包均未执行。未配置分支保护，README 和方案中的 CI 是目标，不是已上线状态。
+## 当前目标
+为内部设备验收生成未签名 IPA，不是公开发布。入口：[PR #1](https://github.com/2942490390/SkyModelViewer-iOS/pull/1)、[最新检查](https://github.com/2942490390/SkyModelViewer-iOS/pull/1/checks)、[Actions](https://github.com/2942490390/SkyModelViewer-iOS/actions)。先读 [Agent 约束](../AGENTS.md)、[验收要求](plan.md)、[变更记录](../CHANGELOG.md) 和 main...dev 差异。以最新提交的检查为准。
 
-下一步：仓库所有者授权 Workflows 写入，或在 dev 上通过 GitHub 网页把 ci 下两份 YAML 分别复制到 .github/workflows/checks.yml 和 .github/workflows/ipa.yml。不要把任何密钥写入对话或仓库。启用后以 .github/workflows 为唯一权威，删除重复模板。检查 Actions 配额和 PR 最新候选 whitebox；按 docs/plan.md 设置 main 要求严格最新检查和 PR，禁止绕过。检查不存在/失败绝不合并。通过后更新记录、对最终 SHA 复测、合并并核验 IPA。下一切片需授权 mesh/ktx/bank 样本。禁止放宽输入、测试和发布边界。
+## 已完成
+- SwiftUI + SceneKit 本地 IPA/APK/ZIP 目录、搜索过滤、三角 OBJ 解析预览与临时分享。App/SkyViewer.swift 负责 UI，Sources/ViewerCore 负责索引与几何，Tests/ViewerCoreTests 负责白盒验证。其他专用格式只索引。
+- 工作流已启用：[检查](../.github/workflows/checks.yml)、[合并打包](../.github/workflows/ipa.yml)。不再需要迁移模板。dev 推送与同仓 dev → main PR 执行 `swift test --enable-code-coverage`、XcodeGen 生成及模拟器 Debug 编译；仅合并后复测并打包。手机环境没有本地 Xcode。
+- `eaf3c5d` 的 [dev](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52357415196) 和 [PR](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52357427541) 均成功。已审阅该版完整差异。PR 已转正式，随后 [ready_for_review 运行](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52365827879) 于北京时间 03:26:38 取消，检查接口没有给出原因；并非通过。与 [前次取消](ci-52354027003.md) 相隔两次成功运行，不能据此推断配额或代码故障。
+
+## 下一步与边界
+本次仅修订交接和版本记录，借正常 dev push 与 PR synchronize 复验，不修改业务逻辑和门禁。查 PR 最新 head、base、差异和两项最新 whitebox；取消、缺失、排队、失败均不得合并。若再次取消，先检查 Actions 注释、运行器及账户限制，不反复提交文档。核查分支保护；未确认强制保护。真机导入、手势、分享、异常恢复未验收，模拟器编译不能替代。检查通过并符合合并条件后，锁定确认过的 head 合并，不直推 main。核验 Release、Payload/SkyViewer.app、压缩包校验、Artifact 链接和保留期；记录结果再标记版本。禁止自动发布、存储密钥、签名材料或用户资源。
