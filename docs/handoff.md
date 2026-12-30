@@ -21,3 +21,9 @@
 - 原因：旧实现用 SwiftUI `.fileImporter` 且只允许 `[.data]`；未声明的自定义后缀（.mesh/.meshes/.ipa/.apk）容易被置灰，且该入口在部分真机/新系统上只弹出面板但不回调；未使用 `asCopy`，后续在后台任务里重新获取安全作用域读取易失败。
 - 范围：`App/FilePicker.swift` 改用 `UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)`；`App/SkyViewer.swift` 在选中回调立即把副本移入 `tmp/SkyViewerImports/<uuid>/` 再建索引，拒绝文件夹，成功替换或失败时清理副本。非目标：不解析 `.mesh` 几何、不改 `ViewerCore` 解析与 0.2 里程碑。
 - 验收：`swift test`、XcodeGen 生成与 iOS 模拟器编译由 whitebox 执行；真机导入、取消重开、选择文件夹提示需人工确认。
+
+## 0.2 切片：KTX 预览与 ZIP 诊断 · 2026-12-30 20:20（北京时间）
+- 现状回顾：v0.1.0 仅完成 6 类后缀索引 + 三角 OBJ 预览；路线 0.2–1.0 尚未实现。`.mesh/.meshes/.bank/.animpack/.level.bin` 属专有二进制格式，缺少授权 fixture 与格式文档，按 plan.md「无样本不承诺兼容」。
+- 本次新增：`ViewerCore/KTX.swift` 解析 KTX 1.0/2.0 容器（ASTC/ETC2/EAC/8-bit 通道格式，显式拒绝超压缩及未知格式）；`Source.scan()` 输出条目数、目录数与未识别后缀统计；`Source.peek()` 读取前 64 字节文件头。`App/KTXPreview.swift` 用 Metal 解码显示贴图；详情页展示其他类型文件头。新增 4 项白盒测试。
+- 非目标：不解析 mesh 几何、BANK 音频、动作与地图，不跨应用扫描，不做 1.0 分发。
+- 验收：whitebox 跑 `swift test`、XcodeGen 与模拟器编译；真机 KTX 像素正确性及 mesh 格式需授权样本确认。

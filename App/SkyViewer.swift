@@ -8,6 +8,7 @@ struct SkyViewerApp: App {
 
 struct Library: View {
     @State private var items = [Item]()
+    @State private var report: ScanReport?
     @State private var source: Source?
     @State private var query = ""
     @State private var kind: Kind?
@@ -28,11 +29,20 @@ struct Library: View {
                         Text("全部").tag(nil as Kind?)
                         ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                     }
-                } footer: { Text("仅在本机读取。当前支持三角面 OBJ 预览，其他资源仅列出信息。") }
+                } footer: { Text("仅在本机读取。支持三角面 OBJ 与 KTX 贴图预览，其他资源列出索引与文件头。") }
                 if let source {
                     let visible = items.filter { $0.matches(query, kind) }
                     Section("\(visible.count) 项资源") {
-                        if visible.isEmpty { Text("未找到匹配的资源") }
+                        if visible.isEmpty {
+                            if let report, report.entries > 0 {
+                                Text("已扫描 \(report.entries) 个文件、\(report.directories) 个目录，未匹配当前筛选。")
+                                ForEach(report.unknown) { u in
+                                    Text("未识别后缀 .\(u.ext) · \(u.count) 个").font(.caption).foregroundColor(.secondary)
+                                }
+                            } else {
+                                Text("未找到匹配的资源")
+                            }
+                        }
                         ForEach(visible) { item in
                             NavigationLink { Detail(source: source, item: item) } label: {
                                 VStack(alignment: .leading) {
@@ -71,7 +81,8 @@ struct Library: View {
         Task { @MainActor in
             defer { busy = false }
             do {
-                items = try await Task.detached(priority: .userInitiated) { try input.list() }.value
+                let result = try await Task.detached(priority: .userInitiated) { try input.scan() }.value
+                items = result.items; report = result
                 let old = source?.url
                 source = input; kind = nil; query = ""
                 if let old, old != url { Self.removeImported(old) }
@@ -120,6 +131,8 @@ struct Detail: View {
     let source: Source
     let item: Item
     @State private var scene: SCNScene?
+    @State private var texture: KTXImage?
+    @State private var fingerprint = ""
     @State private var file: URL?
     @State private var message = ""
     var body: some View {
@@ -129,24 +142,47 @@ struct Detail: View {
             if let scene {
                 SceneView(scene: scene, options: [.allowsCameraControl, .autoenablesDefaultLighting])
                 if let file { ShareLink(item: file) }
-            } else if !message.isEmpty { Text(message) }
-            else if item.kind == .obj { ProgressView() }
-            else { Text("本版仅提供该类型的索引信息。") }
+            } else if let texture {
+                KTXPreview(image: texture)
+            } else if !message.isEmpty {
+                Text(message).font(.caption).foregroundColor(.red)
+            } else if item.kind == .obj || item.kind == .texture {
+                ProgressView()
+            } else if !fingerprint.isEmpty {
+                Text("文件头（前 \(fingerprint.split(separator: " ").count) 字节）")
+                    .font(.caption).foregroundColor(.secondary)
+                Text(fingerprint).font(.footnote).textSelection(.enabled)
+                Text("本版仅提供索引信息与文件头；该格式的几何/音频解码待授权样本验证。")
+                    .font(.caption).foregroundColor(.secondary)
+            } else {
+                Text("本版仅提供该类型的索引信息。")
+            }
             Spacer()
         }.padding().navigationTitle("资源详情").navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard item.kind == .obj, scene == nil else { return }
+        .task(id: item) {
+            scene = nil; texture = nil; fingerprint = ""; message = ""
             let input = source, selected = item
             do {
-                let (model, data) = try await Task.detached(priority: .userInitiated) {
-                    let data = try input.read(selected)
-                    return (try Geometry(data), data)
-                }.value
-                try Task.checkCancellation()
-                scene = Preview.make(model)
-                let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".obj")
-                try data.write(to: out, options: .atomic)
-                file = out
+                switch selected.kind {
+                case .obj:
+                    let (model, data) = try await Task.detached(priority: .userInitiated) {
+                        let data = try input.read(selected)
+                        return (try Geometry(data), data)
+                    }.value
+                    try Task.checkCancellation()
+                    scene = Preview.make(model)
+                    let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".obj")
+                    try data.write(to: out, options: .atomic)
+                    file = out
+                case .texture:
+                    let data = try await Task.detached(priority: .userInitiated) { try input.read(selected) }.value
+                    try Task.checkCancellation()
+                    texture = try KTXImage.parse(data)
+                default:
+                    let head = try await Task.detached(priority: .userInitiated) { try input.peek(selected) }.value
+                    try Task.checkCancellation()
+                    fingerprint = head.map { String(format: "%02X", $0) }.joined(separator: " ")
+                }
             } catch { message = error.localizedDescription }
         }
         .onDisappear {
