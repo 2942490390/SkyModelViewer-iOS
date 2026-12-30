@@ -4,7 +4,7 @@
 本地优先。输入只通过文件选择器获得；不启动包内程序，不访问已安装应用目录，不处理受保护资源。参考 XianXiaoWei/SkyModelViewer-Android 的功能划分，2942490390 和 Wouldubeinta 的 Fmod-Bank-Tools 仅作需求参考；上游授权与 SDK 分发条款尚未核实，不复制实现。原生 SwiftUI + SceneKit 快速验证几何，后续专用材质改 Metal。SwiftPM 和 XcodeGen 共用核心源码；ZIPFoundation 0.9.19 (MIT) 负责 ZIP 目录与流读取，发布前保留依赖声明和许可证。无联网业务、无遥测。
 
 ## v0.1.0 契约
-R1 fileImporter → Source：每次操作重新获得安全作用域，按 ZIP 条目名查找，不写入用户目录；IPA/APK 不假定固定前缀。最多 50000 条，拒绝歧义、路径穿越和链接；目录削减并非完整恶意压缩包防护。R2 Catalog → Item(path,bytes,kind)：忽略未知扩展，路径唯一，大小 UInt64；按路径和类型过滤。R3 Source → Geometry → Preview：仅按需读取 ≤4 MiB UTF-8 OBJ，正向三角面索引，顶点和面各 ≤100000，拒绝非有限坐标、负索引、多边形、越界、缺面；不加载外部材质。分享只提供已验证 OBJ。退出后重新导入。R4 CI：每次 dev 推送测试；指向 main 的 PR 对候选合并树复测并编译；仅同仓 dev 合入 main 的 closed+merged 事件允许生成 Payload/SkyViewer.app，复测合并 SHA 后上传未签名包，保留 7 天。
+R1 系统文件选择器（UIDocumentPickerViewController，asCopy）→ Source：选中后立即复制到应用临时目录，不依赖安全作用域；拒绝目录，替换或失败时清理副本；按 ZIP 条目名查找，不写入用户目录；IPA/APK 不假定固定前缀。最多 50000 条，拒绝歧义、路径穿越和链接；目录削减并非完整恶意压缩包防护。R2 Catalog → Item(path,bytes,kind)：忽略未知扩展，路径唯一，大小 UInt64；按路径和类型过滤。R3 Source → Geometry → Preview：仅按需读取 ≤4 MiB UTF-8 OBJ，正向三角面索引，顶点和面各 ≤100000，拒绝非有限坐标、负索引、多边形、越界、缺面；不加载外部材质。分享只提供已验证 OBJ。退出后重新导入。R4 CI：每次 dev 推送测试；指向 main 的 PR 对候选合并树复测并编译；仅同仓 dev 合入 main 的 closed+merged 事件允许生成 Payload/SkyViewer.app，复测合并 SHA 后上传未签名包，保留 7 天。
 
 ## 验收与交付
 合成样本 XCTest：分类、过滤、重复路径、路径异常、容量、几何及临时 ZIP。手测：把 docs/triangle.obj 分别放进 Payload/Demo.app/Data 和 assets/Data 后压缩成 zip，副本改后缀 ipa/apk；三次分别导入，搜索 triangle，旋转、缩放、分享并比较内容。用损坏包、空包、取消和超限文件确认报错或空状态可恢复。iPhone/iPad 分别验证。CI 不代替真机。
