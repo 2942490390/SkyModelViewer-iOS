@@ -54,8 +54,8 @@ struct Catalog {
     mutating func add(_ path: String, bytes: UInt64) throws {
         guard path.utf8.count <= 1024, !path.contains("\\"), !path.contains("\0"),
               !path.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
-              let kind = Self.kind(for: path),
               seen.insert(path).inserted else { throw Problem.invalid }
+        guard let kind = Self.kind(for: path) else { return }
         items.append(Item(path: path, bytes: bytes, kind: kind))
     }
 }
@@ -146,7 +146,7 @@ struct Source {
                 let archive = try Archive(url: url, accessMode: .read)
                 guard let entry = archive[item.path], entry.type == .file else { throw Problem.invalid }
                 do {
-                    try archive.extract(entry) { chunk in
+                    _ = try archive.extract(entry) { chunk in
                         let take = min(chunk.count, Self.peekBytes - head.count)
                         if take > 0 { head.append(chunk.prefix(take)) }
                         guard head.count < Self.peekBytes else { throw StopPeek.done }

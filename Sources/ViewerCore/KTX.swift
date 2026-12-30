@@ -126,7 +126,7 @@ struct KTXImage: Equatable {
         let faces = try u32(data, 52, little: true)
         let kv = try u32(data, 60, little: true)
         guard width > 0, height > 0, height <= 16384, width <= 16384,
-              depth <= 1, layers <= 1, faces == 1, kv <= UInt32(data.count - 64) else { throw Problem.invalid }
+              depth <= 1, layers <= 1, faces <= 1, kv <= UInt32(data.count - 64) else { throw Problem.invalid }
         guard let layout = glLayout(internalFormat) else { throw Problem.unsupported }
         let kvEnd = 64 + Int(kv)
         let imageSize = try u32(data, kvEnd, little: true)
