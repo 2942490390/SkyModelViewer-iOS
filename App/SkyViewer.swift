@@ -1,6 +1,5 @@
 import SwiftUI
 import SceneKit
-import UniformTypeIdentifiers
 
 @main
 struct SkyViewerApp: App {
@@ -46,19 +45,73 @@ struct Library: View {
                 }
             }
             .navigationTitle("资源库").searchable(text: $query, prompt: "搜索文件名或路径")
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
-                do {
-                    let input = Source(url: try result.get())
-                    busy = true; error = ""
-                    Task { @MainActor in
-                        defer { busy = false }
-                        do {
-                            items = try await Task.detached(priority: .userInitiated) { try input.list() }.value
-                            source = input; kind = nil; query = ""
-                        } catch { self.error = error.localizedDescription }
-                    }
-                } catch { self.error = error.localizedDescription }
+            .sheet(isPresented: $picking) {
+                FilePicker(
+                    onPick: { url in picked(url) },
+                    onCancel: { picking = false }
+                )
             }
+        }
+    }
+
+    private func picked(_ url: URL) {
+        do {
+            let staged = try Self.stage(url)
+            picking = false
+            beginImport(staged)
+        } catch {
+            picking = false
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func beginImport(_ url: URL) {
+        let input = Source(url: url)
+        busy = true; error = ""
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                items = try await Task.detached(priority: .userInitiated) { try input.list() }.value
+                let old = source?.url
+                source = input; kind = nil; query = ""
+                if let old, old != url { Self.removeImported(old) }
+            } catch {
+                self.error = error.localizedDescription
+                Self.removeImported(url)
+            }
+        }
+    }
+
+    private static func stage(_ url: URL) throws -> URL {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else { throw ImportError.folder }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SkyViewerImports", isDirectory: true)
+        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let name = url.lastPathComponent.isEmpty ? "import" : url.lastPathComponent
+        let dest = folder.appendingPathComponent(name)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            do { try FileManager.default.moveItem(at: url, to: dest) }
+            catch { try FileManager.default.copyItem(at: url, to: dest) }
+            return dest
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw ImportError.stage
+        }
+    }
+
+    private static func removeImported(_ url: URL) {
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
+}
+
+enum ImportError: LocalizedError, Equatable {
+    case folder, stage
+    var errorDescription: String? {
+        switch self {
+        case .folder: return "请选择文件，而不是文件夹。"
+        case .stage: return "无法读取所选文件，请重试。"
         }
     }
 }

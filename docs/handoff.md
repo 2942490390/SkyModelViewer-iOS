@@ -15,3 +15,9 @@
 - `9b42198` 将 `checks.yml` 改为先由轻量 `route` 作业分流：同仓 `dev -> main` 开放 PR 已覆盖当前 SHA 时跳过 push 侧 whitebox，避免同一提交并发两次 macOS 检查；新增 `concurrency` 防止同组作业叠加。
 - 本地 YAML 解析与 13/13 分流用例通过；云端 [push 运行](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52552534169) 的 whitebox 已按预期 skipped，仅 [PR 运行](https://github.com/2942490390/SkyModelViewer-iOS/actions/runs/52552543885) 申请 macOS 运行器。
 - 该 PR whitebox 排队 15 分 03 秒后被取消（0 计费毫秒、无步骤执行），与 `52451319769`、`52365827879` 的 903/904 秒取消一致，属于运行器排队超时而非编译失败。main 分支保护在当前私库套餐下不可用（API 403），继续人工核对 PR head 与最新 whitebox；本次文档提交用于触发新的去重后验证，不合并、不打包。
+
+## 导入选择器修复 · 2026-12-30（北京时间）
+- 现象：真机点击「导入」后进入系统文件选择器，文件无法选中。
+- 原因：旧实现用 SwiftUI `.fileImporter` 且只允许 `[.data]`；未声明的自定义后缀（.mesh/.meshes/.ipa/.apk）容易被置灰，且该入口在部分真机/新系统上只弹出面板但不回调；未使用 `asCopy`，后续在后台任务里重新获取安全作用域读取易失败。
+- 范围：`App/FilePicker.swift` 改用 `UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)`；`App/SkyViewer.swift` 在选中回调立即把副本移入 `tmp/SkyViewerImports/<uuid>/` 再建索引，拒绝文件夹，成功替换或失败时清理副本。非目标：不解析 `.mesh` 几何、不改 `ViewerCore` 解析与 0.2 里程碑。
+- 验收：`swift test`、XcodeGen 生成与 iOS 模拟器编译由 whitebox 执行；真机导入、取消重开、选择文件夹提示需人工确认。
