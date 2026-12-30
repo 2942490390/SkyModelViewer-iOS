@@ -77,18 +77,28 @@ private enum TextureDecoder {
         let desc = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: pixelFormat, width: image.width, height: image.height, mipmapped: false)
         desc.usage = [.shaderRead]
-        guard let texture = device.makeTexture(
-            descriptor: desc,
-            bytes: (sourceData as NSData).bytes,
+        guard let texture = device.makeTexture(descriptor: desc) else { throw Problem.unsupported }
+        let regionW = image.layout.isCompressed
+            ? ((image.width + image.layout.blockWidth - 1) / image.layout.blockWidth) * image.layout.blockWidth
+            : image.width
+        let regionH = image.layout.isCompressed
+            ? ((image.height + image.layout.blockHeight - 1) / image.layout.blockHeight) * image.layout.blockHeight
+            : image.height
+        texture.replace(
+            region: MTLRegionMake2D(0, 0, regionW, regionH),
+            mipmapLevel: 0,
+            withBytes: (sourceData as NSData).bytes,
             bytesPerRow: bytesPerRow
-        ) else { throw Problem.unsupported }
+        )
 
         let outDesc = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: image.width, height: image.height, mipmapped: false)
         outDesc.usage = [.renderTarget, .shaderRead]
+        let library: MTLLibrary
+        do { library = try device.makeLibrary(source: shader, options: nil) }
+        catch { throw Problem.unsupported }
         guard let outTexture = device.makeTexture(descriptor: outDesc),
               let queue = device.makeCommandQueue(),
-              let library = device.makeLibrary(source: shader, options: nil),
               let vertex = library.makeFunction(name: "vertexMain"),
               let fragment = library.makeFunction(name: "fragmentMain") else { throw Problem.unsupported }
 
